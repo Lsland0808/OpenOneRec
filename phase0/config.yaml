@@ -31,12 +31,14 @@ dataset:
     - video_ad_pid2sid.parquet
 
 track_a:
+  protocol_version: v2
   pool_size: 50
+  exclude_history: false
   neg_composition:
-    sasrec_hard: 20
-    sid_neighbor: 15
-    popularity: 10
-    uniform_random: 4
+    sasrec_hard: 10
+    sid_neighbor: 20
+    popularity: 5
+    uniform_random: 14
   val_max_samples_per_domain: 10000
   test_max_samples_per_domain: 50000
 
