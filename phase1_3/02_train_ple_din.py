@@ -246,8 +246,8 @@ def main():
             }
         )
         print(
-            f"[Ep {ep:02d}/{epochs}] loss={avg_loss:.4f} v_gauc={val_metrics[\"video\"][\"gauc\"]:.4f} "
-            f"a_gauc={val_metrics[\"ad\"][\"gauc\"]:.4f} monitor={monitor:.4f} time={ep_sec:.1f}s vram={peak_mb:.1f}MB",
+            f"[Ep {ep:02d}/{epochs}] loss={avg_loss:.4f} v_gauc={val_metrics['video']['gauc']:.4f} "
+            f"a_gauc={val_metrics['ad']['gauc']:.4f} monitor={monitor:.4f} time={ep_sec:.1f}s vram={peak_mb:.1f}MB",
             flush=True,
         )
 
