@@ -1,0 +1,38 @@
+{
+  "seed": 42,
+  "paths": {
+    "raw_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/raw",
+    "splits_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/processed/splits",
+    "track_a_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/processed/track_a",
+    "track_b_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/processed/track_b",
+    "phase0_dir": "/root/lixuanlin/project2/Phase0/OpenOneRec/phase0",
+    "ckpt_dir": "/root/lixuanlin/project2/Phase1_1/checkpoints",
+    "output_dir": "/root/lixuanlin/project2/Phase1_1/outputs",
+    "log_dir": "/root/lixuanlin/project2/Phase1_1/logs"
+  },
+  "vocab": {
+    "top_video_hist": 300000,
+    "include_all_video_targets": true,
+    "include_all_ad_items": true
+  },
+  "model": {
+    "max_seq_len": 100,
+    "d_model": 128,
+    "num_heads": 4,
+    "num_layers": 2,
+    "dropout": 0.2
+  },
+  "train": {
+    "batch_size": 512,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "epochs": 15,
+    "patience": 3,
+    "num_neg": 256,
+    "temperature": 0.07,
+    "max_hist_steps_per_seq": 16,
+    "final_step_weight": 2.0,
+    "amp": true,
+    "num_workers": 4
+  }
+}
