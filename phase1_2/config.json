@@ -1,0 +1,43 @@
+{
+  "seed": 42,
+  "paths": {
+    "raw_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/raw",
+    "splits_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/processed/splits",
+    "track_a_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/processed/track_a",
+    "track_b_dir": "/root/lixuanlin/data/OpenOneRec-RecIF/processed/track_b",
+    "phase0_dir": "/root/lixuanlin/project2/Phase0/OpenOneRec/phase0",
+    "vocab_path": "/root/lixuanlin/project2/Phase1_1/outputs/unified_vocab.pt",
+    "ckpt_dir": "/root/lixuanlin/project2/Phase1_2/checkpoints",
+    "output_dir": "/root/lixuanlin/project2/Phase1_2/outputs",
+    "log_dir": "/root/lixuanlin/project2/Phase1_2/logs"
+  },
+  "model": {
+    "d_model": 128,
+    "max_pri_len": 100,
+    "dual_pri_len": 50,
+    "dual_aux_len": 50,
+    "din_hidden": 64,
+    "cross_layers": 3,
+    "cross_rank": 64,
+    "deep_dims": [512, 256, 128],
+    "dropout": 0.2
+  },
+  "train": {
+    "batch_size": 256,
+    "eval_query_batch_size": 64,
+    "num_neg": 15,
+    "pop_neg": 5,
+    "unif_neg": 7,
+    "inbatch_neg": 3,
+    "lr": 0.001,
+    "min_lr": 0.00001,
+    "warmup_ratio": 0.05,
+    "weight_decay": 0.0001,
+    "emb_weight_decay": 0.00001,
+    "max_grad_norm": 5.0,
+    "epochs": 15,
+    "patience": 3,
+    "amp": true,
+    "num_workers": 4
+  }
+}
