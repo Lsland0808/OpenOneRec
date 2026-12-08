@@ -1,0 +1,52 @@
+seed: 42
+
+paths:
+  raw_dir: /root/lixuanlin/data/OpenOneRec-RecIF/raw
+  processed_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed
+  eda_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/eda
+  splits_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/splits
+  track_a_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/track_a
+  track_b_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/track_b
+  checkpoint_dir: /root/lixuanlin/project2/Phase0/checkpoints/stage1_sasrec
+  output_dir: /root/lixuanlin/project2/Phase0/outputs
+  log_dir: /root/lixuanlin/project2/Phase0/logs
+
+dataset:
+  repo_id: OpenOneRec/OpenOneRec-RecIF
+  hf_endpoint: https://hf-mirror.com
+  expected_files:
+    - benchmark_data/ad/ad_test.parquet
+    - benchmark_data/interactive/interactive_test.parquet
+    - benchmark_data/item_understand/item_understand_test.parquet
+    - benchmark_data/label_cond/label_cond_test.parquet
+    - benchmark_data/label_pred/label_pred_test.parquet
+    - benchmark_data/product/product_test.parquet
+    - benchmark_data/rec_reason/rec_reason_test.parquet
+    - benchmark_data/sid2iid.json
+    - benchmark_data/sid2pid.json
+    - benchmark_data/video/video_test.parquet
+    - onerec_bench_release.parquet
+    - pid2caption.parquet
+    - product_pid2sid.parquet
+    - video_ad_pid2sid.parquet
+
+track_a:
+  pool_size: 50
+  neg_composition:
+    sasrec_hard: 20
+    sid_neighbor: 15
+    popularity: 10
+    uniform_random: 4
+  val_max_samples_per_domain: 10000
+  test_max_samples_per_domain: 50000
+
+stage1_sasrec:
+  max_seq_len: 50
+  hidden_dim: 64
+  num_heads: 2
+  num_layers: 2
+  dropout: 0.1
+  batch_size: 256
+  lr: 0.001
+  epochs: 5
+  max_train_samples: 500000
