@@ -232,7 +232,7 @@ def main():
             res = evaluate_track_a(cache["df_c"], scores)
             val_metrics[dom_name] = res["overall"]
 
-        monitor = 0.5 * (val_metrics["video"]["gauc"] + val_metrics["ad"]["gauc"])
+        monitor = 0.5 * (val_metrics['video']['gauc'] + val_metrics['ad']['gauc'])
         ep_sec = time.time() - ep_t0
         peak_mb = torch.cuda.max_memory_allocated(device) / (1024 * 1024) if device.type == "cuda" else 0.0
         history.append(
