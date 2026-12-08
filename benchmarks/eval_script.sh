@@ -6,6 +6,7 @@ VERSION="${VERSION:-v1.0}"
 BASE_OUTPUT_DIR="${BENCHMARK_BASE_DIR}/results/${VERSION}/results_${2}"
 BASE_LOG_NAME="${BENCHMARK_BASE_DIR}/auto_eval_logs/${VERSION}/$2"
 ENABLE_THINKING=$3
+DTYPE="${DTYPE:-float16}"
 
 # Read configuration from environment variables (set by eval_script.py)
 # Fallback to hardcoded paths if not set
@@ -44,7 +45,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 5 \
     --overwrite \
     $THINKING_ARGS >> "${BASE_LOG_NAME}.log" 2>&1
@@ -56,7 +57,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 250 \
     --overwrite \
     $THINKING_ARGS >> "${BASE_LOG_NAME}.log" 2>&1
@@ -68,7 +69,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 1875 \
     --overwrite \
     --num_beams 32 --num_return_sequences 32 --num_return_thinking_sequences 1 \
@@ -81,7 +82,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 1875 \
     --overwrite \
     --num_beams 32 --num_return_sequences 32 --num_return_thinking_sequences 1 \
@@ -94,7 +95,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 1875 \
     --overwrite \
     --num_beams 32 --num_return_sequences 32 --num_return_thinking_sequences 1 \
@@ -107,7 +108,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 1875 \
     --overwrite \
     --num_beams 32 --num_return_sequences 32 --num_return_thinking_sequences 1 \
@@ -120,7 +121,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 250 \
     --overwrite \
     --num_beams 32 --num_return_sequences 32 --num_return_thinking_sequences 1 \
@@ -133,7 +134,7 @@ python3 -u scripts/ray-vllm/evaluate.py \
     --model_path "$MODEL_PATH" \
     --data_dir "$DATA_DIR" \
     --output_dir "${BASE_OUTPUT_DIR}" \
-    --dtype bfloat16 \
+    --dtype "$DTYPE" \
     --worker_batch_size 3200 \
     --max_logprobs 10000 \
     --overwrite \

@@ -1,0 +1,51 @@
+seed: 42
+
+paths:
+  phase4_root: /root/lixuanlin/project2/Phase4-4
+  model_dir: /root/lixuanlin/project2/Phase4-4/pretrained/OneRec-1.7B-pro
+  data_root: /root/lixuanlin/data/OpenOneRec-RecIF
+  splits_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/splits
+  track_a_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/track_a
+  track_b_dir: /root/lixuanlin/data/OpenOneRec-RecIF/processed/track_b
+  raw_dir: /root/lixuanlin/data/OpenOneRec-RecIF/raw
+  phase0_eval: /root/lixuanlin/project2/Phase0/OpenOneRec/phase0/eval_protocol.py
+  synthetic_cot_dir: /root/lixuanlin/project2/Phase4-4/synthetic_cot
+  checkpoints_dir: /root/lixuanlin/project2/Phase4-4/checkpoints
+  outputs_dir: /root/lixuanlin/project2/Phase4-4/outputs
+  logs_dir: /root/lixuanlin/project2/Phase4-4/logs
+  env_file: /root/lixuanlin/project2/Phase4-4/.env
+
+tokenizer_ssot:
+  vocab_size_cfg: 176384
+  vocab_size_tok: 176247
+  eos_token_id: 151645
+  pad_token_id: 151643
+  im_start_id: 151644
+  im_end_id: 151645
+  think_start_id: 151667
+  think_end_id: 151668
+  sid_begin_id: 176245
+  sid_end_id: 176246
+  sa_offset: 151669
+  sb_offset: 159861
+  sc_offset: 168053
+  codebook_size: 8192
+  sid_token_len: 5
+
+prompt:
+  max_hist_video: 60
+  max_hist_longview_for_ad: 60
+  max_hist_ad: 30
+  max_hist_neg: 10
+  video_system: "你是一位视频推荐系统专家，擅长捕捉用户的兴趣演变。请根据历史序列推荐后续视频。"
+  ad_system: "你是一个广告点击预测专家，擅长分析用户的观看习惯和广告点击偏好，预测用户的广告兴趣。"
+  label_pred_system: "你是一个内容推荐专家，擅长分析用户的互动模式，预测用户的内容偏好。"
+
+eval:
+  max_think_tokens: 160
+  alpha_grid: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+  track_a_val_samples: 1500
+  track_a_test_samples: 2000
+  track_b_retrieval_samples: 500
+  track_b_label_pred_samples: 2000
+  batch_size_think: 16

@@ -1,0 +1,41 @@
+base_config: phase4_4/config/base_config.yaml
+
+grpo:
+  samples_per_domain: 2000
+  group_size: 4
+  max_new_tokens: 165
+  temperature: 0.8
+  top_p: 0.95
+  kl_beta: 0.04
+  clip_eps: 0.2
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  grad_accum_steps: 4
+  log_prob_chunk_size: 64
+  num_hard_negs: 5
+  epochs: 1
+  log_every: 10
+  seed: 42
+
+reward:
+  w_video: 1.0
+  w_ad: 1.5
+  lambda_rank: 0.5
+  tau_rank: 1.0
+  lambda_neg: 1.0
+  neg_penalty: 0.5
+  lambda_len: 0.2
+  len_threshold: 160
+
+unify:
+  samples_per_domain: 1200
+  no_think_replay_ratio: 0.2
+  dpo_beta: 0.1
+  rft_weight: 1.0
+  dpo_weight: 0.5
+  learning_rate: 3.0e-5
+  per_device_batch_size: 1
+  grad_accum_steps: 8
+  epochs: 1
+  seed: 42

@@ -1,0 +1,21 @@
+base_config: phase4_4/config/base_config.yaml
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+train:
+  max_seq_length: 1280
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  epochs: 2
+  max_grad_norm: 1.0
+  sid_loss_weight: 2.0
+  log_every: 20
+  save_every_epoch: true
+  seed: 42
