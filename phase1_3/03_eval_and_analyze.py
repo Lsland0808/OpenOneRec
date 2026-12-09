@@ -83,11 +83,11 @@ def main():
             if sp == "video_test":
                 ev["oov_slices"] = p12_eval.eval_oov_slices(cache["df_c"], scores, pid2idx)
             mode_res["track_a"][sp] = ev
-            print(f"[Eval {mode}] {sp}: AUC={ev[overall][auc]:.4f} GAUC={ev[overall][gauc]:.4f} NDCG@10={ev[overall][ndcg@10]:.4f}", flush=True)
+            print(f"[Eval {mode}] {sp}: AUC={ev['overall']['auc']:.4f} GAUC={ev['overall']['gauc']:.4f} NDCG@10={ev['overall']['ndcg@10']:.4f}", flush=True)
 
         lp_res = p12_eval.eval_label_pred(model, lp_cache, device, use_aux=use_aux, dual_aux_len=int(mcfg["dual_aux_len"]))
         mode_res["track_b"]["label_pred_test"] = lp_res
-        print(f"[Eval {mode}] label_pred_test: AUC={lp_res[auc]:.6f}", flush=True)
+        print(f"[Eval {mode}] label_pred_test: AUC={lp_res['auc']:.6f}", flush=True)
 
         results["modes"][mode] = mode_res
         results["latency"][mode] = p12_eval.benchmark_latency(

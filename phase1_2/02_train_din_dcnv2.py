@@ -254,8 +254,8 @@ def main():
         }
         history.append(rec)
 
-        v_str = f"v_gauc={val_metrics[video][gauc]:.4f}" if "video" in val_metrics else ""
-        a_str = f"a_gauc={val_metrics[ad][gauc]:.4f}" if "ad" in val_metrics else ""
+        v_str = f"v_gauc={val_metrics['video']['gauc']:.4f}" if "video" in val_metrics else ""
+        a_str = f"a_gauc={val_metrics['ad']['gauc']:.4f}" if "ad" in val_metrics else ""
         print(
             f"[Ep {ep:02d}/{epochs}] loss={avg_loss:.4f} {v_str} {a_str} monitor={monitor:.4f} "
             f"time={ep_sec:.1f}s vram={peak_mb:.1f}MB",
