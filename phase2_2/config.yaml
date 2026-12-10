@@ -1,0 +1,50 @@
+seed: 42
+model_path: /root/lixuanlin/project2/Phase4-4/pretrained/OneRec-1.7B-pro
+data_root: /root/lixuanlin/data/OpenOneRec-RecIF
+output_root: /root/lixuanlin/project2/Phase2_2
+phase1_vocab_path: /root/lixuanlin/project2/Phase1_1/outputs/unified_vocab.pt
+
+v100:
+  dtype: float16
+  attn_implementation: sdpa
+
+track_b:
+  num_beams: 32
+  max_prompt_tokens: 3072
+  label_pred_batch_size: 8
+  label_pred_max_tokens: 2048
+  checkpoint_every: 200
+
+track_a:
+  cand_chunk_size: 10
+  max_prompt_tokens: 2560
+  val_video_max_hist: 485
+  val_ad_max_lv: 100
+  val_ad_max_ad: 100
+  checkpoint_every: 200
+
+lora:
+  r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  lr: 5.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  epochs: 1
+  micro_batch_size: 1
+  grad_accum: 32
+  max_seq_len: 1536
+  train_video_max_hist: 240
+  train_ad_max_lv: 100
+  train_ad_max_ad: 80
+  max_samples_per_domain: 115000
+  eval_every_fraction: 0.25
+  eval_val_queries_per_domain: 500
