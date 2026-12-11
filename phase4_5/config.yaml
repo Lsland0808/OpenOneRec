@@ -1,0 +1,87 @@
+seed: 42
+model_path: /root/lixuanlin/project2/Phase4-4/pretrained/OneRec-1.7B-pro
+data_root: /root/lixuanlin/data/OpenOneRec-RecIF
+work_root: /root/lixuanlin/project2/Phase4-5
+phase0_root: /root/lixuanlin/project2/Phase0/OpenOneRec
+phase2_2_outputs: /root/lixuanlin/project2/Phase2_2/outputs
+
+v100:
+  dtype: float16
+  attn_implementation: sdpa
+  chunk_size_lm_head: 64
+
+lora:
+  r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+stage1_ia:
+  n_persona: 5000
+  n_seq_video: 6500
+  n_seq_ad: 6500
+  n_caption: 1000
+  n_general: 1000
+  max_seq_len: 1280
+  micro_batch_size: 1
+  grad_accum: 32
+  lr: 1.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  epochs: 1
+
+stage2_ra:
+  bootstrap_n_video: 2000
+  bootstrap_n_ad: 2000
+  top_k_prune: 10
+  min_hist_cap_cov: 0.50
+  gen_batch_size: 8
+  gen_max_new_tokens: 180
+  gen_temperature: 0.7
+  gen_top_p: 0.9
+  min_cot_tokens: 40
+  max_cot_tokens: 180
+  sft_max_seq_len: 1280
+  sft_micro_batch_size: 1
+  sft_grad_accum: 32
+  sft_lr: 5.0e-5
+  sft_epochs: 2
+
+stage3_rl:
+  n_video: 1000
+  n_ad: 1000
+  num_generations: 4
+  beam_width_k: 16
+  beam_chunk: 8
+  max_prompt_tokens: 1024
+  max_think_tokens: 240
+  temperature: 0.8
+  top_p: 0.95
+  lr: 1.0e-5
+  kl_beta: 0.001
+  clip_eps: 0.2
+  grad_accum_prompts: 4
+  epochs: 1
+  ad_reward_weight: 1.2
+  neg_prefix_penalty: 0.5
+
+eval:
+  max_eval_queries_video: 1500
+  max_eval_queries_ad: 1500
+  max_eval_queries_ad_val: 1500
+  max_prompt_tokens: 1536
+  cot_batch_size: 8
+  cot_max_new_tokens: 180
+  cand_chunk_size: 10
+  track_b_num_beams: 32
+  think_ahead_num_paths: 4
+  think_ahead_m_per_path: 8
+  think_ahead_temp: 0.7
+  faithfulness_n_per_domain: 250
