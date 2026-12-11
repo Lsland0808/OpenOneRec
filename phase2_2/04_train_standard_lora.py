@@ -307,7 +307,8 @@ def main():
     )
 
     epochs = int(lcfg["epochs"])
-    grad_accum = max(1, (int(lcfg["grad_accum"]) * 2) // max(world_size, 1))
+    eff_bs = int(lcfg.get("effective_batch_size", 64))
+    grad_accum = max(1, eff_bs // (int(lcfg["micro_batch_size"]) * max(world_size, 1)))
     total_opt_steps = max(1, math.ceil(len(loader) / grad_accum) * epochs)
     warmup_steps = int(total_opt_steps * float(lcfg["warmup_ratio"]))
     eval_interval_steps = max(1, int(total_opt_steps * float(lcfg["eval_every_fraction"])))

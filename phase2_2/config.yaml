@@ -39,8 +39,9 @@ lora:
   weight_decay: 0.01
   warmup_ratio: 0.05
   epochs: 1
-  micro_batch_size: 1
-  grad_accum: 32
+  micro_batch_size: 4
+  grad_accum: 16
+  effective_batch_size: 64
   max_seq_len: 1536
   train_video_max_hist: 240
   train_ad_max_lv: 100
