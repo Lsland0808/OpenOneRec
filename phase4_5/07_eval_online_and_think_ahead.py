@@ -204,10 +204,10 @@ def eval_single_model(
                 preds = []
                 seen_p = set()
                 for a, b, c, _ in beam_res:
-                    s_key = f"<|sid_begin|><s_a_{a}><s_b_{b}><s_c_{c}><|sid_end|>"
+                    s_key = str((a << 26) | (b << 13) | c)
                     mapped = sid2pid.get(s_key, [])
                     for mp in (mapped if isinstance(mapped, list) else [mapped]):
-                        mp = int(mp)
+                        mp = int(mp["pid"]) if isinstance(mp, dict) else int(mp)
                         if mp not in seen_p:
                             seen_p.add(mp)
                             preds.append(mp)
@@ -423,10 +423,10 @@ def eval_think_ahead_t4(
                 preds = []
                 seen_p = set()
                 for a, b, c, _ in beam_res:
-                    s_key = f"<|sid_begin|><s_a_{a}><s_b_{b}><s_c_{c}><|sid_end|>"
+                    s_key = str((a << 26) | (b << 13) | c)
                     mapped = sid2pid.get(s_key, [])
                     for mp in (mapped if isinstance(mapped, list) else [mapped]):
-                        mp = int(mp)
+                        mp = int(mp["pid"]) if isinstance(mp, dict) else int(mp)
                         if mp not in seen_p:
                             seen_p.add(mp)
                             preds.append(mp)
