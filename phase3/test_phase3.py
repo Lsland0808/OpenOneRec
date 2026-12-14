@@ -10,6 +10,20 @@ from eval_protocol import compute_ranking_metrics_for_group
 
 
 class Checks(unittest.TestCase):
+    def test_unaligned_feedback(self):
+        row = dict(hist_pid=list(range(475)), target_pid=[700])
+        row.update({k: [1] * 476 for k in data.FLAGS})
+        clean = dict(row, hist_pid=list(range(476)))
+        with self.assertWarnsRegex(RuntimeWarning, "history=475"):
+            x, targets = data.pack([row, clean], 0, int, True)
+        self.assertEqual(targets, [[700], [700]])
+        self.assertEqual(x["h"][0].tolist(), list(range(375, 475)))
+        self.assertFalse(x["f"][0].any())
+        self.assertTrue(x["f"][1, 1].all())
+        with self.assertWarns(RuntimeWarning):
+            self.assertFalse(data.feedback(dict(clean, hist_like=None), 476).any())
+        self.assertFalse(data.feedback({}, 475).any())
+
     def test_model(self):
         smoke()
 

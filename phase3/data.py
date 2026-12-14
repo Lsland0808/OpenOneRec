@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys, json, hashlib, subprocess, shutil, os
+import warnings
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
@@ -38,9 +39,16 @@ def load(p):
 
 def feedback(row, n):
     f = np.zeros((2, 100), bool)
-    if not n or row["hist_like"] is None or not len(row["hist_like"]):
+    lengths = tuple(len(row[k]) if row.get(k) is not None else 0 for k in FLAGS)
+    if not any(lengths):
         return f
-    assert all(len(row[k]) == n for k in FLAGS)
+    # Never assume a missing event is at the beginning or end of the sequence.
+    if any(size != n for size in lengths):
+        warnings.warn(
+            f"Masking unaligned video feedback: uid={row.get('uid')}, "
+            f"history={n}, feedback={lengths}", RuntimeWarning
+        )
+        return f
     a = np.asarray([row[k][-100:] for k in FLAGS], bool)
     f[0, -n:] = a[:4].any(0) & ~a[4]
     f[1, -n:] = a[4]
@@ -62,7 +70,7 @@ def pack(rows, domain, lookup, train=False):
         if a is None:
             a = []
         lengths[i] = len(h), len(a)
-        if not domain and "hist_like" in r:
+        if not domain and any(k in r for k in FLAGS):
             flags[i] = feedback(r, len(h))
         h = h[-50 if domain else -100 :]
         if len(h):
@@ -177,6 +185,7 @@ class Data:
         xs = []
         for d, domain in enumerate(["video", "ad"]):
             pf = pq.ParquetFile(P["splits_dir"] / f"{domain}_train.parquet")
+            print("loading training split", domain)
             for batch in pf.iter_batches(4096):
                 rows = [r for r in batch.to_pylist() if r["target_pid"]]
                 if rows:
@@ -185,8 +194,10 @@ class Data:
                     self.targets.extend(t)
             for split in ["val", "test"]:
                 name = domain + "_" + split
+                print("loading",name)
                 self.ev[name] = track_a(name, lookup)
         self.train = {k: torch.cat([x[k] for x in xs]) for k in xs[0]}
+        print("loading Track B")
         self.lp = track_b(mapping, lookup, self.n)
         self.mapping = mapping
         self.ids = np.array(list(mapping.keys()), dtype=np.int64)
