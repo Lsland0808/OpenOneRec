@@ -35,3 +35,4 @@ def restore(path,model,opt=None):
 def clock():
     if DEVICE=='cuda':torch.cuda.synchronize()
     return time.monotonic()
+CKROOT=ROOT/'checkpoints'
