@@ -10,7 +10,8 @@ class Ranker(PLEDIN):
         super().__init__(n)
         self.cfg = cfg
         self.register_buffer("sid", sid if cfg.get("sid") else None, persistent=False)
-        self.register_buffer("cap", cap if cfg.get("cap") else None, persistent=False)
+        # Frozen lookup may remain on the host if the active catalog exceeds GPU budget.
+        self.cap = cap if cfg.get("cap") else None
         if self.sid is not None:
             self.levels = nn.ModuleList(
                 [nn.Embedding(int(m) + 1, 64, padding_idx=0) for m in sid.amax(0)]
@@ -56,10 +57,12 @@ class Ranker(PLEDIN):
                 torch.cat([emb(ids[..., j]) for j, emb in enumerate(self.levels)], -1)
             )
         if self.cap is not None:
-            t = self.text(self.cap[i].to(e.dtype))
+            t = self.text(
+                self.cap[i.to(self.cap.device)].to(device=e.device, dtype=e.dtype)
+            )
         if hasattr(self, "fuse"):
             meta = torch.stack([s.ne(0).any(-1), t.ne(0).any(-1)], -1)
-            v = self.fuse(torch.cat([e, s, t, meta], -1))
+            v = self.fuse(torch.cat([e, s, t, meta.to(e.dtype)], -1))
             if self.cfg.get("concat"):
                 e = torch.where(meta.any(-1, keepdim=True), v, e)
             else:

@@ -22,3 +22,11 @@
 每请求首个目标作正例，排除全部目标，采样 5 热门、7 均匀和 3 同域批内负例。AdamW，学习率 0.001，AMP，梯度裁剪 5，最多 15 轮，耐心 3。有效批量 256，显存不足则微批降至 128、64。每轮原子保存恢复点，按配置和种子复用结果。
 
 在服务器仓库根目录运行 bash phase3/wait_and_run_phase3.sh，tmux 会话名 project2-phase3。每 300 秒读取 Project3 full-v2 状态，失败或异常退出则停止。完成后检查进程、锁及 GPU 1，连续两次无计算进程且空闲超过 30000 MiB 才启动。依次执行 GPU 冒烟、原模型回归、分片语义缓存、训练、评测和报告。中断后用相同命令恢复。查看 Phase3/logs/queue.log、.state 和 reports/phase3_failures.md。完成后检查 reports 下的 JSON、消融、规模、延迟、校准 CSV 和 Markdown 汇总。
+
+## 部署与核验
+
+- 服务器主解释器为 /root/venvs/phase4_4/bin/python。部署前在仓库根目录执行 `CUDA_VISIBLE_DEVICES="" /root/venvs/phase4_4/bin/python -B phase3/preflight.py`。本地执行 `python -B phase3/test_phase3.py`。
+- BGE 原始权重为 bin。接续后单独调用 /root/venvs/qilin-rec/bin/python 的 PyTorch 2.9 在 CPU 上转换为 safetensors。若语义表超过显存的一半，Caption 留在主存并按批传入。延迟报告记录实际存放位置。
+- 等待队列只绑定 GPU-cac038e1-7f07-7f58-675c-c86f4add96a3。用 `tmux new-session -d -s project2-phase3 'bash phase3/wait_and_run_phase3.sh'` 启动。前序状态为 failed 或任务消失且未完成时停止。第一次空闲检查成功后间隔 30 秒复核。
+- 原权重用于分数回归。A0 按统一采样重新训练。原采样器多取热门负例再截断，新实现分别补齐配额，同域批内缺额由均匀采样补足。D 阶段 Focal γ=2，组内排序系数 0.3，MoE 均衡项系数 0.01。缩放实验单列。无效消融复用同一 checkpoint，不视为独立证据。
+- 每个实验用代码提交、物品顺序指纹、配置和种子生成键。输出位于 outputs/<键>.json，训练目录为 checkpoints/<键>/。最终检查 .state/status.json、.state/COMPLETE 和 reports/phase3_results.json。可选实验异常时保留已完成结果并标记 FAILED。

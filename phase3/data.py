@@ -91,6 +91,10 @@ def track_a(name, lookup):
     assert (order >= 0).all() and (np.bincount(order) == 50).all()
     c = c.iloc[order.argsort(kind="stable")]
     y = c.label.to_numpy().reshape(-1, 50).astype(int)
+    assert np.array_equal(
+        c.uid.to_numpy().reshape(-1, 50),
+        np.broadcast_to(q.uid.to_numpy()[:, None], y.shape),
+    )
     assert (y.sum(1) == 1).all() and np.array_equal(
         c.pid.to_numpy()[y.ravel() == 1], q.pos_pid.to_numpy()
     )
@@ -131,15 +135,16 @@ def track_b(mapping, lookup, vocab):
                 )
             ):
                 reverse[key] = pid
-    rows = []
+    pieces = []
     cand = []
     labels = []
     for batch in pq.ParquetFile(
         P["raw_dir"] / "benchmark_data/label_pred/label_pred_test.parquet"
     ).iter_batches(4096, columns=["hist_longview", "metadata"]):
+        rows = []
         for r in batch.to_pylist():
             m = json.loads(r["metadata"])
-            t = idx.loc[f"label_pred_{len(rows)}"]
+            t = idx.loc[f"label_pred_{len(cand)}"]
             assert (
                 int(m["uid"]) == t.uid
                 and int(m.get("answer") == "是") == t.label
@@ -149,8 +154,9 @@ def track_b(mapping, lookup, vocab):
             pid = reverse.get(parse(t.cand_sid))
             cand.append(lookup(pid) if pid is not None else 1)
             labels.append(t.label)
-    assert len(rows) == len(idx)
-    x, _ = pack(rows, 0, lookup)
+        pieces.append(pack(rows, 0, lookup)[0])
+    assert len(cand) == len(idx)
+    x = {k: torch.cat([part[k] for part in pieces]) for k in pieces[0]}
     x["c"] = torch.tensor(cand).view(-1, 1)
     return x, np.array(labels)
 

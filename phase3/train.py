@@ -194,6 +194,9 @@ def experiment(data, table, cfg, seed, folder, micro):
         coverage=float(((ids >= 2) & (ids < data.n)).mean()),
     )
     result["latency"] = benchmark(m, data.ev["ad_test"]["x"])
+    result["latency"]["caption_device"] = (
+        str(table[1].device) if cfg.get("cap") else "off"
+    )
     return result
 
 
@@ -207,13 +210,18 @@ def run(data, table, cfg, seed, revision):
     if output.exists() and (folder / "best.pt").is_file():
         r = json.loads(output.read_text())
         if r["config"] == cfg and r["seed"] == seed and r["key"] == key:
-            return r
+            if (folder / "best.pt").stat().st_size == r.get("weight_bytes"):
+                return r
     for micro in (256, 128, 64):
         gc.collect()
         torch.cuda.empty_cache()
         try:
             r = experiment(data, table, cfg, seed, folder, micro)
-            r.update(key=key, commit=revision)
+            r.update(
+                key=key,
+                commit=revision,
+                weight_bytes=(folder / "best.pt").stat().st_size,
+            )
             write(output, r)
             return r
         except torch.cuda.OutOfMemoryError:
@@ -257,7 +265,8 @@ def schedule(execute):
     ]:
         rows = []
         for j, variant in enumerate(variants):
-            rows.append(execute(stage + str(j), base | variant, 42))
+            row = execute(stage + str(j), base | variant, 42)
+            rows.append(row)
         if stage == "C":
             for name, width, depth in [
                 ("Small", 64, 2),
@@ -272,7 +281,7 @@ def schedule(execute):
                     cfg["depth"] = depth
                 execute("Scale_" + name, cfg, 42, True)
             rows.insert(0, rows.pop(1))
-        base = max(rows, key=lambda r: r["monitor"])["config"]
+        base = max((r for r in rows if r), key=lambda r: r["monitor"])["config"]
         print("selected", stage, base)
     execute("D6", base, 42)
     for seed in [42, 2025, 2026]:
@@ -299,12 +308,14 @@ def main():
     data = Data()
     regression(data)
     sid, cap = semantics(data, DEVICE)
-    data.covered = cap.ne(0).any(1).numpy()
-    assert (
-        cap.nbytes + sid.nbytes
-        < torch.cuda.get_device_properties(0).total_memory * 0.75
-    ), "semantic tables exceed device budget"
-    table = sid.cuda(), cap.cuda()
+    data.covered = np.concatenate(
+        [part.ne(0).any(1).numpy() for part in cap.split(65536)]
+    )
+    resident = (
+        cap.nbytes + sid.nbytes < torch.cuda.get_device_properties(0).total_memory * 0.5
+    )
+    table = sid.cuda(), cap.cuda() if resident else cap
+    print("caption placement", table[1].device, "coverage", data.covered.mean())
     del cap, sid
     revision = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=HERE, text=True
@@ -317,8 +328,13 @@ def main():
         print("experiment", label, cfg)
         try:
             r = run(data, table, cfg, seed, revision)
-        except Exception:
-            if not optional:
+        except Exception as exc:
+            if not optional and not (
+                isinstance(exc, FloatingPointError)
+                and cfg
+                and name[0] in "ABCD"
+                and name != "D6"
+            ):
                 raise
             errors.append(label)
             with (REPORT / "phase3_failures.md").open("a") as f:

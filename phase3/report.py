@@ -18,6 +18,11 @@ def summarize(results, folder):
             v = r[dom]
             for key in ["auc", "gauc", "ndcg", "mrr", "hr"]:
                 row[dom + "_" + key] = v[key]
+            if dom + "_val" in r:
+                for bucket, values in r[dom + "_val"]["slices"].items():
+                    if bucket in ("cold_0", "sparse_1_5", "freq_gt5"):
+                        for metric in ("n", "gauc", "ndcg", "hr"):
+                            row[dom + "_val_" + bucket + "_" + metric] = values[metric]
             for key, m in v["slices"].items():
                 row[dom + "_" + key] = m.get("gauc", m.get("auc"))
             scaled = label.startswith(
