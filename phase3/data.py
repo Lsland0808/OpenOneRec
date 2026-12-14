@@ -57,6 +57,10 @@ def pack(rows, domain, lookup, train=False):
     for i, r in enumerate(rows):
         h = r["hist_ad" if domain else "hist_pid"] if train else r["hist_primary"]
         a = (r["hist_longview"] if train else r["hist_aux"]) if domain else []
+        if h is None:
+            h = []
+        if a is None:
+            a = []
         lengths[i] = len(h), len(a)
         if not domain and "hist_like" in r:
             flags[i] = feedback(r, len(h))
@@ -107,6 +111,26 @@ def track_b(mapping, lookup, vocab):
     idx = pd.read_parquet(P["track_b_dir"] / "label_pred_test_index.parquet").set_index(
         "sample_id"
     )
+    import re
+
+    def parse(value):
+        return tuple(map(int, re.findall(r"<s_[abc]_([0-9]+)>", str(value))))
+
+    wanted = {parse(v) for v in idx.cand_sid}
+    reverse = {}
+    for batch in pq.ParquetFile(
+        P["splits_dir"] / "active_pid2sid.parquet"
+    ).iter_batches(100000, columns=["pid", "s_a", "s_b", "s_c"]):
+        for pid, a, b, c in zip(*(col.to_pylist() for col in batch.columns)):
+            key = (a, b, c)
+            if key in wanted and (
+                key not in reverse
+                or (
+                    mapping.get(reverse[key], vocab) >= vocab
+                    and mapping.get(pid, vocab) < vocab
+                )
+            ):
+                reverse[key] = pid
     rows = []
     cand = []
     labels = []
@@ -122,11 +146,7 @@ def track_b(mapping, lookup, vocab):
                 and len(r["hist_longview"] or []) == t.hist_longview_len
             )
             rows.append(dict(hist_primary=r["hist_longview"] or []))
-            ids = [int(p) for p in t.cand_pids]
-            pid = next(
-                (p for p in ids if mapping.get(p, vocab) < vocab),
-                ids[0] if ids else None,
-            )
+            pid = reverse.get(parse(t.cand_sid))
             cand.append(lookup(pid) if pid is not None else 1)
             labels.append(t.label)
     assert len(rows) == len(idx)
