@@ -1,5 +1,5 @@
 from pathlib import Path
-import sys, json, hashlib
+import sys, json, hashlib, subprocess, shutil, os
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
@@ -38,7 +38,7 @@ def load(p):
 
 def feedback(row, n):
     f = np.zeros((2, 100), bool)
-    if not n or not len(row["hist_like"]):
+    if not n or row["hist_like"] is None or not len(row["hist_like"]):
         return f
     assert all(len(row[k]) == n for k in FLAGS)
     a = np.asarray([row[k][-100:] for k in FLAGS], bool)
@@ -225,6 +225,21 @@ class Data:
             yield order[i : i + 256]
 
 
+def safe_bge():
+    src = Path(BGE) / "pytorch_model.bin"
+    folder = ROOT / "cache" / f"bge-m3-{src.stat().st_mtime_ns}"
+    folder.mkdir(exist_ok=True)
+    shutil.copyfile(Path(BGE) / "config.json", folder / "config.json")
+    weights = folder / "model.safetensors"
+    if not weights.exists():
+        subprocess.run(
+            ["/root/venvs/qilin-rec/bin/python", HERE / "convert_bge.py", src, weights],
+            env=dict(os.environ, CUDA_VISIBLE_DEVICES=""),
+            check=True,
+        )
+    return folder
+
+
 @torch.no_grad()
 def semantics(data, device):
     from transformers import AutoModel, AutoTokenizer
@@ -266,7 +281,8 @@ def semantics(data, device):
                             )
                             model = (
                                 AutoModel.from_pretrained(
-                                    BGE,
+                                    safe_bge(),
+                                    use_safetensors=True,
                                     local_files_only=True,
                                     torch_dtype=torch.float16,
                                 )
