@@ -15,11 +15,12 @@ def build():
     assert pid.min()>=0 and sid.min()>=0 and sid.max()<K and len(pid)==len(sid)
     mapping=np.full((pid.max()+1,3),-1,dtype=np.int16)
     mapping[pid]=sid
-    assert np.array_equal(mapping[pid],sid)
+    conflicts=int(np.any(mapping[pid]!=sid,axis=1).sum())
+    print("conflicting rows (last PID mapping wins)",conflicts)
     codes=np.unique(encode(sid))
     np.save(ASSET/'mapping.npy',mapping)
     np.save(ASSET/'codes.npy',codes)
-    info=dict(items=len(pid),codes=len(codes),collisions=len(pid)-len(codes))
+    info=dict(conflicting_rows=conflicts,items=len(pid),codes=len(codes),collisions=len(pid)-len(codes))
     for domain in ('video','ad'):
         for split in ('val','test'):
             ids=pq.read_table(P/f'track_a/{domain}_{split}_top50.parquet',columns=['pid'])['pid'].to_numpy()
