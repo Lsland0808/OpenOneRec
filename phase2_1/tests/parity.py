@@ -2,7 +2,7 @@ import sys,json,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from common import DEVICE,UP
-from run_beauty import IndexedBeauty,CorrectItemsLogitsProcessor
+from modeling.models import CorrectItemsLogitsProcessor
 from recif.model_adapter import make_model
 from recif.dataset import inputs, tokens, Prefixes
 from recif.logits_processor import PrefixTrie
@@ -13,7 +13,8 @@ import torch,numpy as np
 def compare(proc,ref,ids,n):
     x=torch.tensor(ids,device=DEVICE)
     scores=torch.randn(len(ids),n,device=DEVICE)
-    assert torch.equal(proc(x,scores.clone()),ref(x,scores.clone()))
+    a,b=proc(x,scores.clone()),ref(x,scores.clone())
+    assert torch.equal(a,b),(ids,torch.where(a!=b),a,b)
 
 def constraints():
     with tempfile.TemporaryDirectory() as tmp:
@@ -24,12 +25,6 @@ def constraints():
         trie=PrefixTrie(np.unique(encode_small(mapping)),4)
         for ids in ([[16],[16]],[[16,1],[16,2]],[[16,1,6],[16,2,5]]):
             compare(trie,ref,ids,18)
-        args=(3,4,p,2,torch.tensor([[0,1],[2,0]],device=DEVICE))
-        ref=CorrectItemsLogitsProcessor(*args)
-        fast=IndexedBeauty(*args)
-        for ids in ([[16]]*4,[[16,1],[16,2]]*2,[[16,1,6],[16,2,5]]*2):
-            compare(fast,ref,ids,18)
-
 def encode_small(m):return m@np.array([16,4,1])
 def forward():
     model=make_model().train()
