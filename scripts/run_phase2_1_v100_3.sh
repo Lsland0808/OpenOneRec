@@ -9,7 +9,7 @@ test -x "$TIGER_ENV/bin/python"
 test -s "$root/outputs/upstream_reproduction.json"
 test "$(git -C phase2_1/upstream/tiger rev-parse HEAD)" = 8ec51b32f985025d77fe4ecd2294525c0524db1d
 export TIGER_ROOT
-TIGER_ROOT=$(mktemp -d "$root/smoke-v100-3.XXXXXXXX")
+TIGER_ROOT=$(mktemp -d "$root/../Phase2_1-smoke-v100-3.XXXXXXXX")
 mkdir -p "$TIGER_ROOT"/{assets,outputs,checkpoints}
 for f in mapping.npy codes.npy coverage.json; do
     test -s "$root/assets/$f"
