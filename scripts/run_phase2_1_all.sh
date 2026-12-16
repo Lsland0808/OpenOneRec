@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 export TIGER_ROOT="${TIGER_ROOT:-/root/lixuanlin/project2/Phase2_1}"
-export PATH="/root/miniconda3/envs/tiger/bin:$PATH" OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1
+export PATH="${TIGER_ENV:-/root/miniconda3/envs/tiger}/bin:$PATH" OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1
 R="$TIGER_ROOT"
 mkdir -p "$R"/{logs,checkpoints,assets,outputs}
 exec 9>"$R/queue.lock"
