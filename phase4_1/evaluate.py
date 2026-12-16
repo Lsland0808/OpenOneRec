@@ -151,10 +151,12 @@ def experiment(m):
     cuts = {}
     ci = {}
     results = {}
-    for d, ps in CFG["prompts"].items():
-        data = Split(m, d, "val")
+    for d in CFG["prompts"]:
         status("replay_" + d)
-        data.run(0, 128)
+        Split(m, d, "val").run(0, 128)
+    for d, ps in CFG["prompts"].items():
+        candidates = []
+        data = Split(m, d, "val")
         for p in ps:
             status(f"{d}_val_P{p}")
             pair, perf = data.run(p)
@@ -172,10 +174,14 @@ def experiment(m):
                         **metrics(data.y, x),
                     )
                     options.append(row)
+                    candidates.append(row)
                     if s % 2:
                         grid.append(row)
                 rows.append(best(options) if p < 4 else options[0])
-        chosen = selected[d] = best([r for r in rows if r["domain"] == d])
+        chosen = selected[d] = best(candidates)
+        for idx, row in enumerate(rows):
+            if (row["domain"], row["p"], row["s"]) == (d, chosen["p"], chosen["s"]):
+                rows[idx] = chosen
         pair, _ = data.run(chosen["p"])
         x = adjust(pair[chosen["s"] // 2], data.lp, chosen["alpha"])
         cuts[data.key] = slices(data, x)
@@ -202,8 +208,19 @@ def experiment(m):
         ci[d] = bootstrap(
             data.q.uid.values, data.y, x, data.base, CFG["bootstrap"], CFG["seed"]
         )
+        from select_best import perquery
+
+        delta = perquery(data.y, x)[:, 0] - perquery(data.y, data.base)[:, 0]
+        failures = [
+            dict(sample_id=str(data.q.sample_id.iloc[i]), delta_gauc=float(delta[i]))
+            for i in np.argsort(delta)[:5]
+            if delta[i] < 0
+        ]
         results[d] = dict(
-            selected=r, baseline=metrics(data.y, data.base), test=metrics(data.y, x)
+            failures=failures,
+            selected=r,
+            baseline=metrics(data.y, data.base),
+            test=metrics(data.y, x),
         )
         write(O / f"{d}_test_results.json", results[d])
         del data

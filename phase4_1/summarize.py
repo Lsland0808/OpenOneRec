@@ -92,6 +92,13 @@ def summary(results, eff, cuts, ci, rows, version):
         lines.append(
             f"- 推理 P50 / P99 为 {eff[d+'_test']['p50_ms']:.2f} / {eff[d+'_test']['p99_ms']:.2f} ms"
         )
+        if r["failures"]:
+            lines.append(
+                "- GAUC 降幅最大的请求（sample_id，ΔGAUC）为 "
+                + "、".join(
+                    f"{f['sample_id']} ({f['delta_gauc']:+.4f})" for f in r["failures"]
+                )
+            )
         for k, v in cuts[d + "_test"].items():
             lines.append(
                 f"- {k}，{v['selected']['num_samples']} 条，{fmt(v['baseline'])} → {fmt(v['selected'])}"
