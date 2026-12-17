@@ -1,7 +1,6 @@
 import numpy as np
 import torch
 from candidate_trie import conditional
-from phase2_2.engine_utils import _repeat_dynamic_cache
 from common import CFG
 
 
@@ -23,6 +22,8 @@ def tokens(m, pids, meta):
 
 @torch.inference_mode()
 def forward(model, ids, paths, size):
+    from phase2_2.engine_utils import _repeat_dynamic_cache
+
     device = model.device
     x = torch.tensor([ids], device=device)
     pre = model(input_ids=x, use_cache=True)
@@ -55,14 +56,13 @@ def forward(model, ids, paths, size):
 
 
 def score(model, ids, paths):
-    unique = list(dict.fromkeys(paths))
-    idx = {p: i for i, p in enumerate(unique)}
-    order = [idx[p] for p in paths]
+    # Keep Phase 2-2 batch geometry. conditional() already collapses shared edges.
+    _, first = np.unique(paths, axis=0, return_index=True)
     for size in CFG["chunks"]:
         try:
-            ll, trie = forward(model, ids, unique, size)
-            assert np.isfinite(ll).all() and np.isclose(np.exp(trie).sum(), 1)
-            return ll[order], trie[order]
+            ll, trie = forward(model, ids, paths, size)
+            assert np.isfinite(ll).all() and np.isclose(np.exp(trie[first]).sum(), 1)
+            return ll, trie, size
         except torch.cuda.OutOfMemoryError:
             if size == 1:
                 raise

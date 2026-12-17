@@ -8,7 +8,7 @@ from phase0.eval_protocol import evaluate_track_a
 from phase2_2.engine_utils import load_model_v100, score_candidates_shared_kv
 from prepare_priors import mapping, prepare, prior
 from prompts import prompt, feedback
-from scoring import score, tokens, independent
+from scoring import score, tokens, independent, forward
 from select_best import metrics, best, adjust, bootstrap
 from summarize import summary, slices
 
@@ -92,7 +92,7 @@ class Split:
                         self.d, p, self.q.iloc[i], self.m, tok, self.raw[i]
                     )
                     paths = tokens(self.m, self.pids[i], meta)
-                    ll, tr = score(model, ids, paths)
+                    ll, tr, chunk = score(model, ids, paths)
                     elapsed = (time.perf_counter() - t) * 1000
                     if limit and i == 0:
                         ref = score_candidates_shared_kv(
@@ -113,6 +113,7 @@ class Split:
                             elapsed,
                             int(cut),
                             torch.cuda.max_memory_allocated() / 2**20,
+                            chunk,
                         ]
                     )
                 tmp = f.with_suffix(".tmp")
@@ -123,14 +124,41 @@ class Split:
             with np.load(f) as z:
                 assert np.array_equal(z["pid"], self.pids[start:end])
                 part = z["rows"]
-                assert part.shape == (end - start, 103) and np.isfinite(part).all()
+                assert part.shape == (end - start, 104) and np.isfinite(part).all()
                 parts.append(part)
         a = np.concatenate(parts)
         if p == 0:
             delta = abs(a[:, :50] - self.base[:n])
             agree = (a[:, :50].argmax(1) == self.base[:n].argmax(1)).mean()
             print("replay", self.key, delta.max(), agree)
-            assert delta.max() < 0.2 and agree >= 0.97
+            i, j = np.unravel_index(delta.argmax(), delta.shape)
+            report = dict(
+                revision=os.environ["REV"],
+                signature=version,
+                requests=n,
+                max_delta=float(delta[i, j]),
+                worst_query=int(i),
+                worst_candidate=int(j),
+                worst_pid=int(self.pids[i, j]),
+                top1_agreement=float(agree),
+                percentiles=dict(
+                    zip(
+                        ["p50", "p95", "p99", "p999"],
+                        np.percentile(delta, [50, 95, 99, 99.9]).tolist(),
+                    )
+                ),
+                over_limit=int((delta >= 0.2).sum()),
+                over_limit_queries=np.flatnonzero(delta.max(axis=1) >= 0.2).tolist(),
+                top1_changed=np.flatnonzero(
+                    a[:, :50].argmax(1) != self.base[:n].argmax(1)
+                ).tolist(),
+                chunks={str(k): int((a[:, 103] == k).sum()) for k in CFG["chunks"]},
+            )
+            write(O / f"replay_{self.key}_{n}.json", report)
+            if not (delta.max() < 0.2 and agree >= 0.97):
+                raise RuntimeError(
+                    f"Replay mismatch: {self.key}, query={i}, candidate={j}, max={delta.max()}, agree={agree}"
+                )
         ms = a[:, 100]
         perf = dict(
             mean_ms=ms.mean(),
@@ -143,6 +171,50 @@ class Split:
         return (self.base[:n] if p == 0 else a[:, :50], a[:, 50:100]), perf
 
 
+def diagnose(data):
+    from importlib import import_module
+
+    ref = import_module("phase2_2.03_eval_track_a_ddp")
+    cfg = BASE["track_a"]
+    reports = []
+    for i in (2486, 6727, 7043, 3044, 3565, 2530):
+        row = data.q.iloc[i]
+        ids, _ = prompt("video", 0, row, data.m, tok)
+        text = ref.build_native_video_prompt(
+            data.m, list(row.hist_primary), max_hist=cfg["val_video_max_hist"]
+        )
+        assert ids == ref.truncate_prompt_ids_keep_tail(
+            tok.encode(text, add_special_tokens=False), cfg["max_prompt_tokens"]
+        )
+        paths = tokens(data.m, data.pids[i], meta)
+        assert paths == [
+            tuple(ref.sid_tuple_to_5toks(data.m.get_tuple(int(pid)), meta))
+            for pid in data.pids[i]
+        ]
+        baseline = score_candidates_shared_kv(
+            model, ids, paths, "cuda:0", cand_chunk_size=cfg["cand_chunk_size"]
+        )
+        unique = list(dict.fromkeys(paths))
+        old, _ = forward(model, ids, unique, 10)
+        old = old[[unique.index(path) for path in paths]]
+        new, _, chunk = score(model, ids, paths)
+        report = dict(
+            query=i,
+            unique=len(unique),
+            chunk=chunk,
+            old_max=float(abs(old - data.base[i]).max()),
+            new_max=float(abs(new - data.base[i]).max()),
+            reference_delta=float(abs(new - baseline).max()),
+            top1_same=bool(new.argmax() == data.base[i].argmax()),
+        )
+        print("diagnostic", report)
+        reports.append(report)
+        write(O / "diagnostics.json", dict(revision=os.environ["REV"], samples=reports))
+        np.testing.assert_allclose(new, baseline, atol=1e-5, rtol=0)
+        if report["new_max"] >= 0.2 or not report["top1_same"]:
+            raise RuntimeError(report)
+
+
 def experiment(m):
     rows = []
     grid = []
@@ -153,7 +225,12 @@ def experiment(m):
     results = {}
     for d in CFG["prompts"]:
         status("replay_" + d)
-        Split(m, d, "val").run(0, 128)
+        split = Split(m, d, "val")
+        if d == "video":
+            diagnose(split)
+        split.run(0, 128)
+        split.run(0)
+        del split
     for d, ps in CFG["prompts"].items():
         candidates = []
         data = Split(m, d, "val")

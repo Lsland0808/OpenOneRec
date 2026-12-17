@@ -76,3 +76,18 @@ class Test(unittest.TestCase):
             write(r / "outputs/ad_only.json", {})
             with self.assertRaises(AssertionError):
                 validate(r)
+
+    def test_duplicate_geometry(self):
+        from unittest.mock import patch
+        from scoring import score
+
+        for count in (40, 41, 48, 49, 50):
+            paths = [(0, i % count, 2, 3, 4) for i in range(50)]
+            expected = np.arange(50, dtype=float)
+            trie = conditional([p[1:4] for p in paths], np.zeros((50, 3)))
+            with patch("scoring.forward", return_value=(expected, trie)) as run:
+                ll, tr, chunk = score(None, [7], paths)
+                run.assert_called_once_with(None, [7], paths, 10)
+                self.assertEqual(chunk, 10)
+                np.testing.assert_array_equal(ll, expected)
+                np.testing.assert_allclose(np.exp(tr), 1 / count)
