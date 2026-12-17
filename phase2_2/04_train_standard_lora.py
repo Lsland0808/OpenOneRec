@@ -186,12 +186,16 @@ def make_collate_fn(pad_token_id: int):
 
 
 @torch.no_grad()
-def quick_val_gauc(peft_model, tokenizer, token_meta, pid2sid, cfg, device, n_per_domain=500) -> dict:
+def quick_val_gauc(peft_model, tokenizer, token_meta, pid2sid, cfg, device, n_per_domain=500, domains=("video", "ad"), route=None) -> dict:
     peft_model.eval()
     ta_dir = Path(cfg["data_root"]) / "processed/track_a"
     max_toks = int(cfg["lora"]["max_seq_len"])
     out = {}
     for split_name, dom in [("video_val", "video"), ("ad_val", "ad")]:
+        if dom not in domains:
+            continue
+        if route is not None:
+            route(dom)
         df_q = pd.read_parquet(ta_dir / f"{split_name}_queries.parquet").iloc[:n_per_domain]
         df_c = pd.read_parquet(ta_dir / f"{split_name}_top50.parquet").iloc[: n_per_domain * 50].reset_index(drop=True)
         c_mat = df_c["pid"].to_numpy().reshape(n_per_domain, 50)
@@ -222,7 +226,7 @@ def quick_val_gauc(peft_model, tokenizer, token_meta, pid2sid, cfg, device, n_pe
             all_sc[i] = score_candidates_shared_kv(peft_model, p_ids, c5, device, cand_chunk_size=10)
         m = evaluate_track_a(df_c, all_sc.reshape(-1))["overall"]
         out[dom] = m["gauc"]
-    out["mean_gauc"] = round(0.5 * (out["video"] + out["ad"]), 6)
+    out["mean_gauc"] = round(sum(out.values()) / len(out), 6)
     peft_model.train()
     return out
 

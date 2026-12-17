@@ -1,0 +1,6 @@
+parent_revision: a14dc1440a6f942940e239e1a5c0937a984de645
+rank: 16
+alpha: 32
+save_interval: 100
+smoke_requests: 128
+bootstrap: 2000
