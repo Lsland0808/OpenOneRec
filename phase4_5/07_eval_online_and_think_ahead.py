@@ -477,7 +477,7 @@ def eval_think_ahead_t4(
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="phase4_5/config.yaml")
-    ap.add_argument("--exp", required=True, choices=["T0", "T1", "T2", "T3", "T3_pass", "T3_biz", "T4"])
+    ap.add_argument("--exp", required=True, choices=["T0", "T1", "T2", "T3", "T3_pass", "T3_biz", "T3_neg_only", "T4"])
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -519,6 +519,7 @@ def main():
             "T2": ("online_cot", str(ckpts / f"stage2_ra{sfx}")),
             "T3": ("online_cot", str(ckpts / f"t3_rollout_beam{sfx}")),
             "T3_pass": ("online_cot", str(ckpts / f"t3_pass_reward{sfx}")),
+            "T3_neg_only": ("online_cot", str(ckpts / f"t3_rollout_beam_neg_only{sfx}")),
             "T3_biz": ("online_cot", str(ckpts / f"t3_rollout_beam_biz{sfx}")),
         }
         mode, lora_dir = spec[args.exp]

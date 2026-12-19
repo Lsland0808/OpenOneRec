@@ -150,14 +150,14 @@ def compute_reward(
     neg_ab_set: Set[Tuple[int, int]],
     ad_weight: float,
     neg_penalty: float,
-) -> float:
+) -> Tuple[float, bool]:
     if not beam_cands:
-        return 0.0
+        return 0.0, False
     ta, tb, tc = tgt_tuple
     if reward_mode == "pass_reward":
         # Sparse single-point verifiable pass reward (Top-1 exact match only)
         a, b, c, _ = beam_cands[0]
-        return 1.0 if (a == ta and b == tb and c == tc) else 0.0
+        return 1.0 if (a == ta and b == tb and c == tc) else 0.0, False
 
     # Rollout-Beam Reward: max_{s_hat in B_K} sum_{l=1}^3 I(s_hat^l == s^l)
     best_match = 0
@@ -169,21 +169,18 @@ def compute_reward(
                 break
     r = float(best_match)
 
-    if reward_mode == "rollout_beam_biz":
-        if domain == "ad":
-            r = r * ad_weight
-        if neg_ab_set:
-            for a, b, _, _ in beam_cands[:3]:
-                if (a, b) in neg_ab_set:
-                    r -= neg_penalty
-                    break
-    return r
+    if reward_mode == "rollout_beam_biz" and domain == "ad":
+        r *= ad_weight
+    if reward_mode in ("rollout_beam_biz", "rollout_beam_neg_only"):
+        if any((a, b) in neg_ab_set for a, b, _, _ in beam_cands[:3]):
+            return r - neg_penalty, True
+    return r, False
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="phase4_5/config.yaml")
-    ap.add_argument("--reward_mode", choices=["rollout_beam", "pass_reward", "rollout_beam_biz"], default="rollout_beam")
+    ap.add_argument("--reward_mode", choices=["rollout_beam", "pass_reward", "rollout_beam_biz", "rollout_beam_neg_only"], default="rollout_beam")
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -195,7 +192,7 @@ def main():
     s3 = cfg["stage3_rl"]
 
     t2_dir = work_root / "checkpoints" / ("stage2_ra_smoke" if args.smoke else "stage2_ra")
-    suffix = {"rollout_beam": "t3_rollout_beam", "pass_reward": "t3_pass_reward", "rollout_beam_biz": "t3_rollout_beam_biz"}[args.reward_mode]
+    suffix = {"rollout_beam": "t3_rollout_beam", "pass_reward": "t3_pass_reward", "rollout_beam_biz": "t3_rollout_beam_biz", "rollout_beam_neg_only": "t3_rollout_beam_neg_only"}[args.reward_mode]
     ckpt_dir = work_root / "checkpoints" / (f"{suffix}_smoke" if args.smoke else suffix)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
@@ -245,6 +242,9 @@ def main():
     nonzero_var_groups = 0
     reward_sum = 0.0
     reward_cnt = 0
+    neg_hits = 0
+    eligible_rollouts = 0
+    neg_hit_groups = 0
     kl_sum = 0.0
     opt_steps = 0
     t0 = time.time()
@@ -289,6 +289,7 @@ def main():
                 )
 
             comp_seqs: List[List[int]] = []
+            hits_before = neg_hits
             rewards: List[float] = []
             for gi in range(num_g):
                 new_ids = gen_out[gi, p_len:].tolist()
@@ -307,7 +308,7 @@ def main():
                 cands = constrained_beam_k_sid(
                     model, eval_prefix, token_meta, trie, device, num_beams=beam_k, beam_chunk=beam_chunk
                 )
-                r = compute_reward(
+                r, hit = compute_reward(
                     args.reward_mode,
                     cands,
                     tgt_tuple,
@@ -315,12 +316,16 @@ def main():
                     neg_ab_set,
                     float(s3["ad_reward_weight"]),
                     float(s3["neg_prefix_penalty"]),
-                ) + fmt_pen
+                )
+                r += fmt_pen
+                neg_hits += int(hit)
+                eligible_rollouts += int(bool(neg_ab_set))
                 comp_seqs.append(new_ids)
                 rewards.append(r)
 
             r_arr = np.array(rewards, dtype=np.float64)
             total_groups += 1
+            neg_hit_groups += int(neg_hits > hits_before)
             reward_sum += float(r_arr.sum())
             reward_cnt += len(rewards)
 
@@ -416,6 +421,11 @@ def main():
         "reward_mode": args.reward_mode,
         "smoke": args.smoke,
         "total_groups": total_groups,
+        "neg_hit_groups": neg_hit_groups,
+        "neg_hits": neg_hits,
+        "eligible_rollouts": eligible_rollouts,
+        "rollouts": reward_cnt,
+        "neg_hit_rate": neg_hits / max(1, reward_cnt),
         "nonzero_var_groups": nonzero_var_groups,
         "nonzero_var_ratio": round(nonzero_var_groups / max(1, total_groups), 4),
         "mean_reward": round(reward_sum / max(1, reward_cnt), 4),
