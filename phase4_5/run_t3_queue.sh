@@ -9,17 +9,18 @@ flock -n 9 || exit 1
 case "${1:-original}" in
     original) variants=(biz neg_only); log=t3_queue; summary=summary ;;
     ad-biz2025) variants=(ad_only biz_seed2025); log=t3_ad_biz2025_queue; summary=summary5 ;;
+    paired2025) variants=(seed2025 ad_only_seed2025); log=t3_paired2025_queue; summary=summary7 ;;
     *) exit 2 ;;
 esac
 exec > >(tee -a "$root/logs/$log.log") 2>&1
 stage=preflight
 trap 'rc=$?; echo "$(date -Is) EXIT $rc stage=$stage"' EXIT
 echo "$(date -Is) START $(git rev-parse HEAD)"
-if [[ $summary == summary5 ]]; then
+if [[ $summary != summary ]]; then
     used=$(nvidia-smi -i 1 --query-gpu=memory.used --format=csv,noheader,nounits)
     [[ $used =~ ^[0-9]+$ && $used -lt 500 ]]
     [[ -z "$(nvidia-smi -i 1 --query-compute-apps=pid --format=csv,noheader)" ]]
-    [[ ! -e "$root/outputs/t3_reward_summary5.json" ]]
+    [[ ! -e "$root/outputs/t3_reward_${summary}.json" ]]
 fi
 test -s "$root/data_rl/grpo_train.parquet"
 test -s "$root/checkpoints/stage2_ra/adapter_model.safetensors"
@@ -33,8 +34,9 @@ for variant in "${variants[@]}"; do
     stage="T3_${variant}_train"
     echo "$(date -Is) $stage"
     args=(--reward_mode "rollout_beam_$variant")
-    if [[ $variant == biz_seed2025 ]]; then
-        args=(--reward_mode rollout_beam_biz --train_seed 2025)
+    if [[ $variant == *seed2025 ]]; then
+        mode=rollout_beam_$variant
+        args=(--reward_mode "${mode%_seed2025}" --train_seed 2025)
     fi
     "$py" phase4_5/06_train_stage3_grpo.py "${args[@]}" 2>&1 | tee -a "$root/logs/$stage.log"
     "$py" phase4_5/check_t3.py train "$variant"
