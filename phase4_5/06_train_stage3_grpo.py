@@ -169,7 +169,7 @@ def compute_reward(
                 break
     r = float(best_match)
 
-    if reward_mode == "rollout_beam_biz" and domain == "ad":
+    if reward_mode in ("rollout_beam_biz", "rollout_beam_ad_only") and domain == "ad":
         r *= ad_weight
     if reward_mode in ("rollout_beam_biz", "rollout_beam_neg_only"):
         if any((a, b) in neg_ab_set for a, b, _, _ in beam_cands[:3]):
@@ -180,19 +180,29 @@ def compute_reward(
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="phase4_5/config.yaml")
-    ap.add_argument("--reward_mode", choices=["rollout_beam", "pass_reward", "rollout_beam_biz", "rollout_beam_neg_only"], default="rollout_beam")
+    ap.add_argument("--reward_mode", choices=["rollout_beam", "pass_reward", "rollout_beam_biz", "rollout_beam_neg_only", "rollout_beam_ad_only"], default="rollout_beam")
+    ap.add_argument("--train_seed", type=int, default=None)
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
-    set_seed(cfg["seed"])
+    train_seed = cfg["seed"] if args.train_seed is None else args.train_seed
+    set_seed(train_seed)
     data_root = Path(cfg["data_root"])
     work_root = Path(cfg["work_root"])
     p22 = Path(cfg["phase2_2_outputs"])
     s3 = cfg["stage3_rl"]
 
     t2_dir = work_root / "checkpoints" / ("stage2_ra_smoke" if args.smoke else "stage2_ra")
-    suffix = {"rollout_beam": "t3_rollout_beam", "pass_reward": "t3_pass_reward", "rollout_beam_biz": "t3_rollout_beam_biz", "rollout_beam_neg_only": "t3_rollout_beam_neg_only"}[args.reward_mode]
+    suffix = "t3_" + args.reward_mode
+    if train_seed != cfg["seed"]:
+        suffix += f"_seed{train_seed}"
+    ad_weight = float(s3["ad_reward_weight"]) if args.reward_mode in (
+        "rollout_beam_biz", "rollout_beam_ad_only") else 1.0
+    penalty = float(s3["neg_prefix_penalty"]) if args.reward_mode in (
+        "rollout_beam_biz", "rollout_beam_neg_only") else 0.0
+    print(f"Training {suffix} seed={train_seed} data_seed={cfg['seed']} "
+          f"ad_weight={ad_weight} neg_penalty={penalty} init={t2_dir}", flush=True)
     ckpt_dir = work_root / "checkpoints" / (f"{suffix}_smoke" if args.smoke else suffix)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
@@ -314,8 +324,8 @@ def main():
                     tgt_tuple,
                     domain,
                     neg_ab_set,
-                    float(s3["ad_reward_weight"]),
-                    float(s3["neg_prefix_penalty"]),
+                    ad_weight,
+                    penalty,
                 )
                 r += fmt_pen
                 neg_hits += int(hit)
@@ -419,6 +429,10 @@ def main():
     meta = {
         "stage": "stage3_grpo",
         "reward_mode": args.reward_mode,
+        "train_seed": train_seed,
+        "data_seed": cfg["seed"],
+        "ad_reward_weight": ad_weight,
+        "neg_prefix_penalty": penalty,
         "smoke": args.smoke,
         "total_groups": total_groups,
         "neg_hit_groups": neg_hit_groups,

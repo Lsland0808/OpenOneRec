@@ -1,3 +1,4 @@
+import hashlib
 import argparse
 import json
 import sys
@@ -144,9 +145,12 @@ def eval_single_model(
 
     result = {"exp_name": exp_name, "mode": mode, "lora_dir": lora_dir, "smoke": smoke, "track_a": {}, "track_b": {}}
 
+    result.update(eval_seed=cfg["seed"], sample_id_sha256={})
     for split_name, domain, q_path, top50_path, max_q, keep_cold0, run_track_b in splits:
         t_start = time.time()
         df_q = select_eval_queries(pd.read_parquet(q_path), max_q, cfg["seed"], keep_all_cold0=keep_cold0)
+        ordered_ids = df_q["sample_id"].to_json(orient="values").encode()
+        result["sample_id_sha256"][split_name] = hashlib.sha256(ordered_ids).hexdigest()
         df_top50 = pd.read_parquet(top50_path)
         valid_sids = set(df_q["sample_id"].tolist())
         df_top50 = df_top50[df_top50["sample_id"].isin(valid_sids)].reset_index(drop=True)
@@ -477,7 +481,7 @@ def eval_think_ahead_t4(
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="phase4_5/config.yaml")
-    ap.add_argument("--exp", required=True, choices=["T0", "T1", "T2", "T3", "T3_pass", "T3_biz", "T3_neg_only", "T4"])
+    ap.add_argument("--exp", required=True, choices=["T0", "T1", "T2", "T3", "T3_pass", "T3_biz", "T3_neg_only", "T3_ad_only", "T3_biz_seed2025", "T4"])
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -520,6 +524,8 @@ def main():
             "T3": ("online_cot", str(ckpts / f"t3_rollout_beam{sfx}")),
             "T3_pass": ("online_cot", str(ckpts / f"t3_pass_reward{sfx}")),
             "T3_neg_only": ("online_cot", str(ckpts / f"t3_rollout_beam_neg_only{sfx}")),
+            "T3_ad_only": ("online_cot", str(ckpts / f"t3_rollout_beam_ad_only{sfx}")),
+            "T3_biz_seed2025": ("online_cot", str(ckpts / f"t3_rollout_beam_biz_seed2025{sfx}")),
             "T3_biz": ("online_cot", str(ckpts / f"t3_rollout_beam_biz{sfx}")),
         }
         mode, lora_dir = spec[args.exp]
