@@ -17,7 +17,9 @@ NEW_RUNS = {"ad_only": (42, 0.0), "biz_seed2025": (2025, 0.5)}
 
 
 PAIRED = {"seed2025": (2025, 0.0), "ad_only_seed2025": (2025, 0.0)}
-EXPECTED = {**NEW_RUNS, **PAIRED}
+THIRD = {prefix + "seed2026": (2026, 0.5 if prefix == "biz_" else 0.0)
+         for prefix in ("", "ad_only_", "biz_")}
+EXPECTED = {**NEW_RUNS, **PAIRED, **THIRD}
 
 
 def require(condition, message):
@@ -77,23 +79,29 @@ if __name__ == "__main__":
         print(check_train(sys.argv[2]))
     elif action == "eval":
         print(check_eval("T3_" + sys.argv[2]))
-    elif action in ("summary", "summary5", "summary7"):
+    elif action in ("summary", "summary5", "summary7", "summary10"):
         summary = {"T3": {"metrics": check_eval("T3")}}
         variants = ["biz", "neg_only"]
         filename = "t3_reward_summary.json"
-        if action in ("summary5", "summary7"):
+        if action in ("summary5", "summary7", "summary10"):
             variants.extend(NEW_RUNS)
             filename = "t3_reward_summary5.json"
             baseline = ROOT / "checkpoints/t3_rollout_beam/train_meta.json"
             summary["T3"]["training"] = dict(json.loads(baseline.read_text()), neg_hit_rate=None)
-        if action == "summary7":
+        if action in ("summary7", "summary10"):
             variants.extend(PAIRED)
             filename = "t3_reward_summary7.json"
+        if action == "summary10":
+            variants.extend(THIRD)
+            filename = "t3_reward_summary10.json"
         for variant in variants:
             name = "T3_" + variant
             summary[name] = {"training": check_train(variant), "metrics": check_eval(name)}
         path = ROOT / "outputs" / filename
         path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+        if action == "summary10":
+            from multiseed import report
+            report(summary, path.parent)
         print(path)
     else:
         raise ValueError(action)
