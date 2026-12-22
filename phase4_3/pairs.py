@@ -6,16 +6,24 @@ import pyarrow.parquet as pq
 
 
 def negatives(row, sid, pool, near, rng):
-    blocked = set()
-    for k in (
-        "target_pid",
-        "hist_like",
-        "hist_longview",
-        "hist_follow",
-        "hist_forward",
-        "hist_ad",
-    ):
-        blocked.update(sid(int(p)) for p in row.get(k) or [])
+    positives = list(row["target_pid"])
+    negative = []
+    if "hist_pid" in row:
+        flags = [
+            row["hist_" + k]
+            for k in ("longview", "like", "follow", "forward", "not_interested")
+        ]
+        if any(len(f) != len(row["hist_pid"]) for f in flags):
+            return
+        for pid, *bits in zip(row["hist_pid"], *flags):
+            if any(bits[:-1]):
+                positives.append(pid)
+            elif bits[-1]:
+                negative.append(pid)
+    else:
+        positives.extend(row["hist_ad"])
+        positives.extend(row["hist_longview"])
+    blocked = {sid(int(p)) for p in positives}
     blocked.add(None)
 
     def draw(src, n):
@@ -30,11 +38,7 @@ def negatives(row, sid, pool, near, rng):
                 got.append(pid)
         return got
 
-    feedback = [
-        int(p)
-        for p in (row.get("hist_not_interested") or [])
-        if sid(int(p)) not in blocked
-    ]
+    feedback = [int(p) for p in negative if sid(int(p)) not in blocked]
     explicit = rng.choice(feedback) if feedback and rng.random() < 0.25 else None
     ordinary = draw(pool, 1)
     close = draw(near, 8)
